@@ -2,7 +2,6 @@
 -- Canine Lineage, Inventory & Asset Tracking System - Stored Procedures (T-SQL)
 -- ============================================================================
 
--- 1. Create a new user account (Password & security answer arrive pre-hashed from API)
 CREATE PROCEDURE dbo.usp_CreateUserProfile
     @Username           VARCHAR(50),
     @PasswordHash       VARCHAR(255),
@@ -48,7 +47,7 @@ GO
 
 
 
--- 2. Reset a user's password (after API verifies SecurityAnswerHash)
+
 CREATE PROCEDURE dbo.usp_ResetUserPassword
     @UserId          INT,
     @NewPasswordHash VARCHAR(255)
@@ -75,7 +74,7 @@ BEGIN
 END;
 GO
 
--- 3. Register a new dog (Validates Sire/Dam sex & DeathDate timelines, sets approvals, flips IsDogOwner)
+
 
 
 CREATE PROCEDURE dbo.usp_AddDog
@@ -108,7 +107,7 @@ BEGIN
         IF @DeathDate IS NOT NULL AND @SaleStatus IN ('Available', 'Reserved')
             THROW 50002, 'A deceased dog cannot be listed as Available or Reserved.', 1;
 
-        -- Lookup & validate Sire if provided
+        
         IF @SirePublicCode IS NOT NULL AND LTRIM(RTRIM(@SirePublicCode)) <> ''
         BEGIN
             SELECT @SireId = DogId, @SireOwnerId = OwnerId, @SireSex = Sex,
@@ -132,7 +131,7 @@ BEGIN
             SET @SireApproval = CASE WHEN @SireOwnerId = @OwnerId THEN 'Approved' ELSE 'Pending' END;
         END
 
-        -- Lookup & validate Dam if provided
+      
         IF @DamPublicCode IS NOT NULL AND LTRIM(RTRIM(@DamPublicCode)) <> ''
         BEGIN
             SELECT @DamId = DogId, @DamOwnerId = OwnerId, @DamSex = Sex,
@@ -184,7 +183,7 @@ BEGIN
 END;
 GO
     
--- 4. Update an existing dog's profile (Verifies requesting user actually owns the dog)
+
 CREATE PROCEDURE dbo.usp_UpdateDogProfile
     @DogId          INT,
     @OwnerId        INT,
@@ -229,7 +228,7 @@ BEGIN
 END;
 GO
 
--- 5. Delete a dog record (Blocks deletion if offspring reference it as Sire or Dam)
+
 CREATE PROCEDURE dbo.usp_DeleteDog
     @DogId   INT,
     @OwnerId INT
@@ -264,7 +263,7 @@ BEGIN
 END;
 GO
 
--- 6. Approve or Reject a parentage claim (Only the Sire or Dam owner can review)
+
 CREATE PROCEDURE dbo.usp_ReviewParentageClaim
     @PuppyDogId      INT,
     @ReviewingUserId INT,
