@@ -1,7 +1,7 @@
 -- ============================================================================
 -- Canine Lineage, Inventory & Asset Tracking System - Stored Procedures (T-SQL)
 -- ============================================================================
-
+--Add Users
 CREATE PROCEDURE dbo.usp_CreateUserProfile
     @Username           VARCHAR(50),
     @PasswordHash       VARCHAR(255),
@@ -84,7 +84,7 @@ CREATE PROCEDURE dbo.usp_AddDog
     @Sex                   CHAR(1),
     @BirthDate             DATE,
     @DeathDate             DATE          = NULL,
-    @IsFrozenSemenBreeding BIT           = 0,    -- 1. ADD PARAMETER HERE (= 0)
+    @IsFrozenSemenBreeding BIT           = 0,    
     @Color                 VARCHAR(50)   = NULL,
     @KennelId              INT           = NULL,
     @RegistryId            INT           = NULL,
@@ -155,12 +155,12 @@ BEGIN
 
         INSERT INTO dbo.Dogs (
             OwnerId, KennelId, RegistryId, RegistryNumber, DogName, Breed, Sex,
-            Color, BirthDate, DeathDate, IsFrozenSemenBreeding, -- 3. ADD COLUMN NAME HERE
+            Color, BirthDate, DeathDate, IsFrozenSemenBreeding, 
             SireId, DamId, SireApprovalStatus, DamApprovalStatus, SaleStatus, SalePrice
         )
         VALUES (
             @OwnerId, @KennelId, @RegistryId, @RegistryNumber, @DogName, @Breed, @Sex,
-            @Color, @BirthDate, @DeathDate, @IsFrozenSemenBreeding, -- 4. ADD VARIABLE HERE
+            @Color, @BirthDate, @DeathDate, @IsFrozenSemenBreeding, 
             @SireId, @DamId, @SireApproval, @DamApproval, @SaleStatus, @SalePrice
         );
 
