@@ -1,7 +1,7 @@
 -- ============================================================================
 -- Canine Lineage, Inventory & Asset Tracking System - Stored Procedures (T-SQL)
 -- ============================================================================
---Add Users
+-- 1. Create a new user account (Password & security answer arrive pre-hashed from API)
 CREATE PROCEDURE dbo.usp_CreateUserProfile
     @Username           VARCHAR(50),
     @PasswordHash       VARCHAR(255),
@@ -45,7 +45,7 @@ END;
 GO
 
 
-
+-- 2. Reset a user's password (after API verifies SecurityAnswerHash)
 
 
 CREATE PROCEDURE dbo.usp_ResetUserPassword
@@ -75,7 +75,7 @@ END;
 GO
 
 
-
+-- 3. Register a new dog (Validates Sire/Dam sex & DeathDate timelines, sets approvals, flips IsDogOwner)
 
 CREATE PROCEDURE dbo.usp_AddDog
     @OwnerId               INT,
@@ -107,7 +107,7 @@ BEGIN
         IF @DeathDate IS NOT NULL AND @SaleStatus IN ('Available', 'Reserved')
             THROW 50002, 'A deceased dog cannot be listed as Available or Reserved.', 1;
 
-        
+        -- Lookup & validate Sire if provided
         IF @SirePublicCode IS NOT NULL AND LTRIM(RTRIM(@SirePublicCode)) <> ''
         BEGIN
             SELECT @SireId = DogId, @SireOwnerId = OwnerId, @SireSex = Sex,
@@ -131,7 +131,7 @@ BEGIN
             SET @SireApproval = CASE WHEN @SireOwnerId = @OwnerId THEN 'Approved' ELSE 'Pending' END;
         END
 
-      
+        -- Lookup & validate Dam if provided
         IF @DamPublicCode IS NOT NULL AND LTRIM(RTRIM(@DamPublicCode)) <> ''
         BEGIN
             SELECT @DamId = DogId, @DamOwnerId = OwnerId, @DamSex = Sex,
@@ -182,7 +182,9 @@ BEGIN
     END CATCH
 END;
 GO
-    
+
+
+    -- 4. Update an existing dog's profile (Verifies requesting user actually owns the dog)
 
 CREATE PROCEDURE dbo.usp_UpdateDogProfile
     @DogId          INT,
@@ -217,7 +219,7 @@ BEGIN
         WHERE DogId = @DogId AND OwnerId = @OwnerId;
 
         IF @@ROWCOUNT = 0
-            THROW 50010, 'Dog not found or you do not have permission to edit it.', 1;
+            THROW 50011, 'Dog not found or you do not have permission to edit it.', 1;
 
         COMMIT TRANSACTION;
     END TRY
@@ -238,7 +240,7 @@ BEGIN
 
     BEGIN TRY
         IF EXISTS (SELECT 1 FROM dbo.Dogs WHERE SireId = @DogId OR DamId = @DogId)
-            THROW 50011, 'Cannot delete a dog that is linked as a Sire or Dam on existing pedigrees.', 1;
+            THROW 50012, 'Cannot delete a dog that is linked as a Sire or Dam on existing pedigrees.', 1;
 
         BEGIN TRANSACTION;
 
@@ -246,7 +248,7 @@ BEGIN
         WHERE DogId = @DogId AND OwnerId = @OwnerId;
 
         IF @@ROWCOUNT = 0
-            THROW 50012, 'Dog not found or you do not have permission to delete it.', 1;
+            THROW 50013, 'Dog not found or you do not have permission to delete it.', 1;
 
         -- Reset IsDogOwner = 0 if this user no longer owns any dogs
         IF NOT EXISTS (SELECT 1 FROM dbo.Dogs WHERE OwnerId = @OwnerId)
@@ -275,7 +277,7 @@ BEGIN
 
     BEGIN TRY
         IF @Decision NOT IN ('Approved', 'Rejected')
-            THROW 50013, 'Decision must be Approved or Rejected.', 1;
+            THROW 50014, 'Decision must be Approved or Rejected.', 1;
 
         BEGIN TRANSACTION;
 
@@ -296,7 +298,7 @@ BEGIN
             WHERE p.DogId = @PuppyDogId AND d.OwnerId = @ReviewingUserId;
         END
         ELSE
-            THROW 50014, 'ParentRole must be Sire or Dam.', 1;
+            THROW 50015, 'ParentRole must be Sire or Dam.', 1;
 
         IF @@ROWCOUNT = 0
 
