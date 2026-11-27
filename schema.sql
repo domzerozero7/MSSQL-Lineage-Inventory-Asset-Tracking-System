@@ -62,6 +62,7 @@ CREATE TABLE dbo.Dogs (
     Sex CHAR(1) NOT NULL CHECK (Sex IN ('M', 'F')),
     Color              VARCHAR(50)   NULL,
     BirthDate          DATE          NOT NULL,
+    DeathDate          DATE          NULL,
     SireId INT NULL,
     DamId INT NULL,
     MeasurementId INT NULL,
@@ -85,6 +86,8 @@ CREATE TABLE dbo.Dogs (
     CONSTRAINT FK_Dogs_Dam      FOREIGN KEY (DamId)      REFERENCES dbo.Dogs(DogId),
     CONSTRAINT CK_Dogs_NotOwnParent CHECK (SireId <> DogId AND DamId <> DogId),
     CONSTRAINT CK_Dogs_DistinctParents CHECK (SireId IS NULL OR DamId IS NULL OR SireId <> DamId)
+    CONSTRAINT CK_Dogs_ValidLifespan CHECK (DeathDate IS NULL OR DeathDate >= BirthDate),
+
 
 -- 5. Measurements (Physical Dimensions)
 CREATE TABLE dbo.Measurements (
