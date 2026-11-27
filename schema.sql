@@ -3,6 +3,8 @@ CREATE TABLE dbo.Users (
     UserId INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
     Username     VARCHAR(50)  NOT NULL UNIQUE,
     PasswordHash VARCHAR(255) NOT NULL,
+    SecurityQuestion   VARCHAR(150) NOT NULL,
+    SecurityAnswerHash VARCHAR(255) NOT NULL,
     FirstName VARCHAR(50) NOT NULL,
     LastName VARCHAR(50) NOT NULL,
     Phone VARCHAR(20) NULL,
