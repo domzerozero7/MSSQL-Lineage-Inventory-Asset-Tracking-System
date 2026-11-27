@@ -54,6 +54,8 @@ CREATE TABLE dbo.Dogs (
     DogId INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
     PublicRegistryCode AS ('REG-' + RIGHT('000000' + CAST(DogId AS VARCHAR(6)), 6)) PERSISTED UNIQUE,
     OwnerId INT NOT NULL,
+    IsFrozenSemenBreeding BIT NOT NULL DEFAULT 0,
+
     KennelId           INT           NULL,
     RegistryId         INT           NULL,
     RegistryNumber     VARCHAR(50)   NULL,
@@ -65,11 +67,7 @@ CREATE TABLE dbo.Dogs (
     DeathDate          DATE          NULL,
     SireId INT NULL,
     DamId INT NULL,
-    MeasurementId INT NULL,
-    RegistryId INT NULL,
-    CertificateNumber VARCHAR(50) NULL,
-    DateOfBirth DATE NULL,
-    DateOfDeath DATE NULL,
+
      SireApprovalStatus VARCHAR(20)   NOT NULL DEFAULT 'Not Applicable'
         CHECK (SireApprovalStatus IN ('Not Applicable', 'Pending', 'Approved', 'Rejected')),
     DamApprovalStatus  VARCHAR(20)   NOT NULL DEFAULT 'Not Applicable'
@@ -85,8 +83,9 @@ CREATE TABLE dbo.Dogs (
     CONSTRAINT FK_Dogs_Sire     FOREIGN KEY (SireId)     REFERENCES dbo.Dogs(DogId),
     CONSTRAINT FK_Dogs_Dam      FOREIGN KEY (DamId)      REFERENCES dbo.Dogs(DogId),
     CONSTRAINT CK_Dogs_NotOwnParent CHECK (SireId <> DogId AND DamId <> DogId),
-    CONSTRAINT CK_Dogs_DistinctParents CHECK (SireId IS NULL OR DamId IS NULL OR SireId <> DamId)
-    CONSTRAINT CK_Dogs_ValidLifespan CHECK (DeathDate IS NULL OR DeathDate >= BirthDate),
+    CONSTRAINT CK_Dogs_DistinctParents CHECK (SireId IS NULL OR DamId IS NULL OR SireId <> DamId),
+    CONSTRAINT CK_Dogs_ValidLifespan CHECK (DeathDate IS NULL OR DeathDate >= BirthDate)
+    );
 
 
 -- 5. Measurements (Physical Dimensions)
