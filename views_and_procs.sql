@@ -33,7 +33,7 @@ BEGIN
             @FirstName, @LastName, @Email, @Phone, @Address1, @Address2, @City, @State, @ZipCode
         );
 
-        -- Change this line:
+       
         SELECT CAST(SCOPE_IDENTITY() AS INT) AS NewUserId;
 
         COMMIT TRANSACTION;
