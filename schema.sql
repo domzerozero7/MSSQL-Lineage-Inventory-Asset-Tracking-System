@@ -90,17 +90,22 @@ CREATE TABLE dbo.Dogs (
 
 -- 5. Measurements (Physical Dimensions)
 CREATE TABLE dbo.Measurements (
-    MeasurementId INT IDENTITY(1,1) PRIMARY KEY,
-    DogId         INT          NOT NULL,
-    WeightLbs     DECIMAL(5,2) NOT NULL CHECK (WeightLbs > 0 AND WeightLbs <= 400),
-    HeightInches  DECIMAL(5,2) NULL     CHECK (HeightInches > 0 AND HeightInches <= 60),
-    Notes         VARCHAR(255) NULL,
-    RecordedAt    DATETIME2    NOT NULL DEFAULT SYSUTCDATETIME(),
+    MeasurementId    INT IDENTITY(1,1) PRIMARY KEY,
+    DogId            INT          NOT NULL,
+    WeightLbs        DECIMAL(5,2) NOT NULL CHECK (WeightLbs > 0 AND WeightLbs <= 400),
+    ScalePhotoUrl    VARCHAR(500) NULL,
+    HeightInches     DECIMAL(5,2) NULL     CHECK (HeightInches > 0 AND HeightInches <= 60),
+    HeightPhotoUrl   VARCHAR(500) NULL,
+    BackLengthInches DECIMAL(5,2) NULL     CHECK (BackLengthInches > 0 AND BackLengthInches <= 72),
+    BackPhotoUrl     VARCHAR(500) NULL,
+    ChestWidthInches DECIMAL(5,2) NULL     CHECK (ChestWidthInches > 0 AND ChestWidthInches <= 48),
+    ChestPhotoUrl    VARCHAR(500) NULL,
+    Notes            VARCHAR(255) NULL,
+    RecordedAt       DATETIME2    NOT NULL DEFAULT SYSUTCDATETIME(),
 
     CONSTRAINT FK_Measurements_Dogs FOREIGN KEY (DogId)
         REFERENCES dbo.Dogs(DogId) ON DELETE CASCADE
 );
-GO
 
 -- ============================================================================
 -- Performance & Lookup Indexes
