@@ -24,7 +24,7 @@ BEGIN
     BEGIN TRY
         BEGIN TRANSACTION;
 
-        INSERT INTO dbo.Users (
+       INSERT INTO dbo.Users (
             Username, PasswordHash, SecurityQuestion, SecurityAnswerHash,
             FirstName, LastName, Email, Phone, Address1, Address2, City, State, ZipCode
         )
@@ -33,7 +33,8 @@ BEGIN
             @FirstName, @LastName, @Email, @Phone, @Address1, @Address2, @City, @State, @ZipCode
         );
 
-        SELECT SCOPE_IDENTITY() AS NewUserId;
+        -- Change this line:
+        SELECT CAST(SCOPE_IDENTITY() AS INT) AS NewUserId;
 
         COMMIT TRANSACTION;
     END TRY
@@ -45,50 +46,7 @@ END;
 GO
 
 
-    -- 4. Update an existing dog's profile (Verifies requesting user actually owns the dog)
-CREATE PROCEDURE dbo.usp_UpdateDogProfile
-    @DogId          INT,
-    @OwnerId        INT,
-    @DogName        VARCHAR(100),
-    @Color          VARCHAR(50)   = NULL,
-    @DeathDate      DATE          = NULL,
-    @KennelId       INT           = NULL,
-    @RegistryId     INT           = NULL,
-    @RegistryNumber VARCHAR(50)   = NULL,
-    @SaleStatus     VARCHAR(20),
-    @SalePrice      DECIMAL(10,2) = NULL
-AS
-BEGIN
-    SET NOCOUNT ON;
 
-    BEGIN TRY
-        IF @DeathDate IS NOT NULL AND @SaleStatus IN ('Available', 'Reserved')
-            THROW 50009, 'A deceased dog cannot be listed as Available or Reserved.', 1;
-
-        BEGIN TRANSACTION;
-
-        UPDATE dbo.Dogs
-        SET DogName        = @DogName,
-            Color          = @Color,
-            DeathDate      = @DeathDate,
-            KennelId       = @KennelId,
-            RegistryId     = @RegistryId,
-            RegistryNumber = @RegistryNumber,
-            SaleStatus     = @SaleStatus,
-            SalePrice      = @SalePrice
-        WHERE DogId = @DogId AND OwnerId = @OwnerId;
-
-        IF @@ROWCOUNT = 0
-            THROW 50010, 'Dog not found or you do not have permission to edit it.', 1;
-
-        COMMIT TRANSACTION;
-    END TRY
-    BEGIN CATCH
-        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
-        THROW;
-    END CATCH
-END;
-GO
 
 -- 2. Reset a user's password (after API verifies SecurityAnswerHash)
 CREATE PROCEDURE dbo.usp_ResetUserPassword
