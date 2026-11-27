@@ -7,8 +7,10 @@ CREATE TABLE Kennels (
 );
 
 -- 2. DogOwner (References Kennels)
-CREATE TABLE DogOwner (
-    OwnerId INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+CREATE TABLE Users (
+    UserId INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+    Username     VARCHAR(50)  NOT NULL UNIQUE,
+    PasswordHash VARCHAR(255) NOT NULL,
     KennelId INT NULL,
     FirstName VARCHAR(50) NOT NULL,
     LastName VARCHAR(50) NOT NULL,
@@ -19,6 +21,8 @@ CREATE TABLE DogOwner (
     City VARCHAR(50) NULL,
     State CHAR(2) NULL,
     ZipCode VARCHAR(10) NULL,
+    IsDogOwner BIT          NOT NULL DEFAULT 0,
+    CreatedAt  DATETIME2    NOT NULL DEFAULT
     CONSTRAINT FK_DogOwner_Kennels FOREIGN KEY (KennelId) REFERENCES Kennels(KennelId)
 );
 
