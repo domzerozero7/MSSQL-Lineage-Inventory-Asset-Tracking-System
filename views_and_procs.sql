@@ -44,6 +44,52 @@ BEGIN
 END;
 GO
 
+
+    -- 4. Update an existing dog's profile (Verifies requesting user actually owns the dog)
+CREATE PROCEDURE dbo.usp_UpdateDogProfile
+    @DogId          INT,
+    @OwnerId        INT,
+    @DogName        VARCHAR(100),
+    @Color          VARCHAR(50)   = NULL,
+    @DeathDate      DATE          = NULL,
+    @KennelId       INT           = NULL,
+    @RegistryId     INT           = NULL,
+    @RegistryNumber VARCHAR(50)   = NULL,
+    @SaleStatus     VARCHAR(20),
+    @SalePrice      DECIMAL(10,2) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    BEGIN TRY
+        IF @DeathDate IS NOT NULL AND @SaleStatus IN ('Available', 'Reserved')
+            THROW 50009, 'A deceased dog cannot be listed as Available or Reserved.', 1;
+
+        BEGIN TRANSACTION;
+
+        UPDATE dbo.Dogs
+        SET DogName        = @DogName,
+            Color          = @Color,
+            DeathDate      = @DeathDate,
+            KennelId       = @KennelId,
+            RegistryId     = @RegistryId,
+            RegistryNumber = @RegistryNumber,
+            SaleStatus     = @SaleStatus,
+            SalePrice      = @SalePrice
+        WHERE DogId = @DogId AND OwnerId = @OwnerId;
+
+        IF @@ROWCOUNT = 0
+            THROW 50010, 'Dog not found or you do not have permission to edit it.', 1;
+
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
 -- 2. Reset a user's password (after API verifies SecurityAnswerHash)
 CREATE PROCEDURE dbo.usp_ResetUserPassword
     @UserId          INT,
@@ -179,5 +225,123 @@ BEGIN
     END CATCH
 END;
 GO
+    
+-- 4. Update an existing dog's profile (Verifies requesting user actually owns the dog)
+CREATE PROCEDURE dbo.usp_UpdateDogProfile
+    @DogId          INT,
+    @OwnerId        INT,
+    @DogName        VARCHAR(100),
+    @Color          VARCHAR(50)   = NULL,
+    @DeathDate      DATE          = NULL,
+    @KennelId       INT           = NULL,
+    @RegistryId     INT           = NULL,
+    @RegistryNumber VARCHAR(50)   = NULL,
+    @SaleStatus     VARCHAR(20),
+    @SalePrice      DECIMAL(10,2) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    BEGIN TRY
+        IF @DeathDate IS NOT NULL AND @SaleStatus IN ('Available', 'Reserved')
+            THROW 50009, 'A deceased dog cannot be listed as Available or Reserved.', 1;
+
+        BEGIN TRANSACTION;
+
+        UPDATE dbo.Dogs
+        SET DogName        = @DogName,
+            Color          = @Color,
+            DeathDate      = @DeathDate,
+            KennelId       = @KennelId,
+            RegistryId     = @RegistryId,
+            RegistryNumber = @RegistryNumber,
+            SaleStatus     = @SaleStatus,
+            SalePrice      = @SalePrice
+        WHERE DogId = @DogId AND OwnerId = @OwnerId;
+
+        IF @@ROWCOUNT = 0
+            THROW 50010, 'Dog not found or you do not have permission to edit it.', 1;
+
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- 5. Delete a dog record (Blocks deletion if offspring reference it as Sire or Dam)
+CREATE PROCEDURE dbo.usp_DeleteDog
+    @DogId   INT,
+    @OwnerId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    BEGIN TRY
+        IF EXISTS (SELECT 1 FROM dbo.Dogs WHERE SireId = @DogId OR DamId = @DogId)
+            THROW 50011, 'Cannot delete a dog that is linked as a Sire or Dam on existing pedigrees.', 1;
+
+        BEGIN TRANSACTION;
+
+        DELETE FROM dbo.Dogs
+        WHERE DogId = @DogId AND OwnerId = @OwnerId;
+
+        IF @@ROWCOUNT = 0
+            THROW 50012, 'Dog not found or you do not have permission to delete it.', 1;
+
+        -- Reset IsDogOwner = 0 if this user no longer owns any dogs
+        IF NOT EXISTS (SELECT 1 FROM dbo.Dogs WHERE OwnerId = @OwnerId)
+        BEGIN
+            UPDATE dbo.Users SET IsDogOwner = 0 WHERE UserId = @OwnerId;
+        END
+
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- 6. Approve or Reject a parentage claim (Only the Sire or Dam owner can review)
+CREATE PROCEDURE dbo.usp_ReviewParentageClaim
+    @PuppyDogId      INT,
+    @ReviewingUserId INT,
+    @ParentRole      VARCHAR(4), -- 'Sire' or 'Dam'
+    @Decision        VARCHAR(10) -- 'Approved' or 'Rejected'
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    BEGIN TRY
+        IF @Decision NOT IN ('Approved', 'Rejected')
+            THROW 50013, 'Decision must be Approved or Rejected.', 1;
+
+        BEGIN TRANSACTION;
+
+        IF @ParentRole = 'Sire'
+        BEGIN
+            UPDATE p
+            SET p.SireApprovalStatus = @Decision
+            FROM dbo.Dogs p
+            INNER JOIN dbo.Dogs s ON p.SireId = s.DogId
+            WHERE p.DogId = @PuppyDogId AND s.OwnerId = @ReviewingUserId;
+        END
+        ELSE IF @ParentRole = 'Dam'
+        BEGIN
+            UPDATE p
+            SET p.DamApprovalStatus = @Decision
+            FROM dbo.Dogs p
+            INNER JOIN dbo.Dogs d ON p.DamId = d.DogId
+            WHERE p.DogId = @PuppyDogId AND d.OwnerId = @ReviewingUserId;
+        END
+        ELSE
+            THROW 50014, 'ParentRole must be Sire or Dam.', 1;
+
+        IF @@ROWCOUNT = 0
+
 
 
