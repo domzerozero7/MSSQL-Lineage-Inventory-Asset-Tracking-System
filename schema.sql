@@ -14,10 +14,11 @@ CREATE TABLE dbo.Users (
     City VARCHAR(50) NULL,
     State CHAR(2) NULL,
     ZipCode VARCHAR(10) NULL,
-    IsDogOwner BIT          NOT NULL DEFAULT 0,
-    CreatedAt  DATETIME2    NOT NULL DEFAULT SYSUTCDATETIME()
-    CONSTRAINT FK_Users_Kennels FOREIGN KEY (KennelId) REFERENCES dbo.Kennels(KennelId)
+    IsDogOwner         BIT          NOT NULL DEFAULT 0,
+    CreatedAt          DATETIME2    NOT NULL DEFAULT SYSUTCDATETIME()
+    
 );
+GO
 -- 2. Kennels (Breeding facilities / organizations)
 CREATE TABLE dbo.Kennels (
     KennelId INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
@@ -25,12 +26,12 @@ CREATE TABLE dbo.Kennels (
      City       VARCHAR(50)  NULL,
     State      CHAR(2)      NULL,
     Phone      VARCHAR(20)  NULL,
-    Email      VARCHAR(100) NULL,
+    Email      VARCHAR(100) NOT NULL UNIQUE,
     Website VARCHAR(255) NULL,
-    Description VARCHAR(500) NULL
+    Description VARCHAR(500) NULL,
     CreatedAt  DATETIME2    NOT NULL DEFAULT SYSUTCDATETIME()
 );
-
+GO
 -- 3. Registry (Static lookup table for official kennel clubs)
 
  CREATE TABLE dbo.Registry (
