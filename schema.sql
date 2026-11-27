@@ -1,17 +1,8 @@
--- 1. Kennels (Parent Table)
-CREATE TABLE Kennels (
-    KennelId INT IDENTITY(1,1) NOT NULL PRIMARY KEY, -- Automatically creates Clustered Index
-    KennelName VARCHAR(100) NOT NULL,
-    Website VARCHAR(255) NULL,
-    Description VARCHAR(500) NULL
-);
-
--- 2. DogOwner (References Kennels)
-CREATE TABLE Users (
+-- 1. Users (Unified account table for prospective buyers, breeders, and owners)
+CREATE TABLE dbo.Users (
     UserId INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
     Username     VARCHAR(50)  NOT NULL UNIQUE,
     PasswordHash VARCHAR(255) NOT NULL,
-    KennelId INT NULL,
     FirstName VARCHAR(50) NOT NULL,
     LastName VARCHAR(50) NOT NULL,
     Phone VARCHAR(20) NULL,
@@ -22,41 +13,53 @@ CREATE TABLE Users (
     State CHAR(2) NULL,
     ZipCode VARCHAR(10) NULL,
     IsDogOwner BIT          NOT NULL DEFAULT 0,
-    CreatedAt  DATETIME2    NOT NULL DEFAULT
-    CONSTRAINT FK_DogOwner_Kennels FOREIGN KEY (KennelId) REFERENCES Kennels(KennelId)
+    CreatedAt  DATETIME2    NOT NULL DEFAULT SYSUTCDATETIME()
+    CONSTRAINT FK_Users_Kennels FOREIGN KEY (KennelId) REFERENCES dbo.Kennels(KennelId)
+);
+-- 2. Kennels (Breeding facilities / organizations)
+CREATE TABLE dbo.Kennels (
+    KennelId INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+    KennelName VARCHAR(100) NOT NULL,
+     City       VARCHAR(50)  NULL,
+    State      CHAR(2)      NULL,
+    Phone      VARCHAR(20)  NULL,
+    Email      VARCHAR(100) NULL,
+    Website VARCHAR(255) NULL,
+    Description VARCHAR(500) NULL
+    CreatedAt  DATETIME2    NOT NULL DEFAULT SYSUTCDATETIME()
 );
 
--- 3. Registry (Lookup Table for Kennel Clubs e.g., AKC, UKC)
-CREATE TABLE Registry (
-    RegistryId INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
-    RegistryName VARCHAR(100) NOT NULL,
-    City VARCHAR(50) NULL,
-    State CHAR(2) NULL
-);
+-- 3. Registry (Static lookup table for official kennel clubs)
 
--- 4. Measurements (Physical Dimensions)
-CREATE TABLE Measurements (
-    MeasurementId INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
-    HeadSize DECIMAL(5,2) NULL,
-    Height DECIMAL(5,2) NULL,
-    Width DECIMAL(5,2) NULL,
-    NeckGirth DECIMAL(5,2) NULL,
-    ChestSpan DECIMAL(5,2) NULL,
-    BackLength DECIMAL(5,2) NULL,
-    Weight DECIMAL(5,2) NULL,
-    TailLength DECIMAL(5,2) NULL,
-    SnoutLength DECIMAL(5,2) NULL,
-    MeasuredDate DATE NOT NULL DEFAULT GETDATE()
+ CREATE TABLE dbo.Registry (
+    RegistryId   INT IDENTITY(1,1) PRIMARY KEY,
+    RegistryCode VARCHAR(15)  NOT NULL UNIQUE,
+    RegistryName VARCHAR(100) NOT NULL UNIQUE
 );
-
--- 5. Dogs (Core Entity with Self-Referencing Pedigree FKs)
-CREATE TABLE Dogs (
+GO
+ -- Seed standard kennel registries
+INSERT INTO dbo.Registry (RegistryCode, RegistryName)
+VALUES
+    ('AKC', 'American Kennel Club'),
+    ('UKC', 'United Kennel Club'),
+    ('CKC', 'Canadian Kennel Club'),
+    ('FCI', 'Federation Cynologique Internationale'),
+    ('ABKC', 'American Bully Kennel Club');
+GO
+    
+-- 4. Dogs (Core asset, inventory, and self-referencing pedigree table)
+CREATE TABLE dbo.Dogs (
     DogId INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
-     PublicRegistryCode AS ('REG-' + RIGHT('000000' + CAST(DogId AS VARCHAR(6)), 6)) PERSISTED UNIQUE,
-    DogName VARCHAR(100) NOT NULL,
+    PublicRegistryCode AS ('REG-' + RIGHT('000000' + CAST(DogId AS VARCHAR(6)), 6)) PERSISTED UNIQUE,
     OwnerId INT NOT NULL,
+    KennelId           INT           NULL,
+    RegistryId         INT           NULL,
+    RegistryNumber     VARCHAR(50)   NULL,
+    DogName VARCHAR(100) NOT NULL,
     Breed VARCHAR(50) NOT NULL,
     Sex CHAR(1) NOT NULL CHECK (Sex IN ('M', 'F')),
+    Color              VARCHAR(50)   NULL,
+    BirthDate          DATE          NOT NULL,
     SireId INT NULL,
     DamId INT NULL,
     MeasurementId INT NULL,
@@ -64,27 +67,44 @@ CREATE TABLE Dogs (
     CertificateNumber VARCHAR(50) NULL,
     DateOfBirth DATE NULL,
     DateOfDeath DATE NULL,
-    SaleStatus VARCHAR(20) NOT NULL DEFAULT 'Not For Sale' 
-        CHECK (SaleStatus IN ('Available', 'Reserved', 'Sold', 'Not For Sale')),
-    AskingPrice DECIMAL(10,2) NULL,
-    --get certification that parents are infact parents
-    SireApprovalStatus VARCHAR(20) NOT NULL DEFAULT 'Not Applicable'
-       CHECK (SireApprovalStatus IN ('Not Applicable', 'Pending', 'Approved', 'Rejected')),
-    DamApprovalStatus VARCHAR(20) NOT NULL DEFAULT 'Not Applicable'
+     SireApprovalStatus VARCHAR(20)   NOT NULL DEFAULT 'Not Applicable'
+        CHECK (SireApprovalStatus IN ('Not Applicable', 'Pending', 'Approved', 'Rejected')),
+    DamApprovalStatus  VARCHAR(20)   NOT NULL DEFAULT 'Not Applicable'
         CHECK (DamApprovalStatus IN ('Not Applicable', 'Pending', 'Approved', 'Rejected')),
+    SaleStatus         VARCHAR(20)   NOT NULL DEFAULT 'Not For Sale'
+        CHECK (SaleStatus IN ('Available', 'Reserved', 'Sold', 'Not For Sale')),
+    SalePrice          DECIMAL(10,2) NULL CHECK (SalePrice >= 0),
+    CreatedAt          DATETIME2     NOT NULL DEFAULT SYSUTCDATETIME(),
 
-    
+    CONSTRAINT FK_Dogs_Users    FOREIGN KEY (OwnerId)    REFERENCES dbo.Users(UserId),
+    CONSTRAINT FK_Dogs_Kennels  FOREIGN KEY (KennelId)   REFERENCES dbo.Kennels(KennelId),
+    CONSTRAINT FK_Dogs_Registry FOREIGN KEY (RegistryId) REFERENCES dbo.Registry(RegistryId),
+    CONSTRAINT FK_Dogs_Sire     FOREIGN KEY (SireId)     REFERENCES dbo.Dogs(DogId),
+    CONSTRAINT FK_Dogs_Dam      FOREIGN KEY (DamId)      REFERENCES dbo.Dogs(DogId),
+    CONSTRAINT CK_Dogs_NotOwnParent CHECK (SireId <> DogId AND DamId <> DogId),
+    CONSTRAINT CK_Dogs_DistinctParents CHECK (SireId IS NULL OR DamId IS NULL OR SireId <> DamId)
 
-    CONSTRAINT FK_Dogs_DogOwner FOREIGN KEY (OwnerId) REFERENCES DogOwner(OwnerId),
-    CONSTRAINT FK_Dogs_Sire FOREIGN KEY (SireId) REFERENCES Dogs(DogId),
-    CONSTRAINT FK_Dogs_Dam FOREIGN KEY (DamId) REFERENCES Dogs(DogId),
-    CONSTRAINT FK_Dogs_Measurements FOREIGN KEY (MeasurementId) REFERENCES Measurements(MeasurementId),
-    CONSTRAINT FK_Dogs_Registry FOREIGN KEY (RegistryId) REFERENCES Registry(RegistryId)
+-- 5. Measurements (Physical Dimensions)
+CREATE TABLE dbo.Measurements (
+    MeasurementId INT IDENTITY(1,1) PRIMARY KEY,
+    DogId         INT          NOT NULL,
+    WeightLbs     DECIMAL(5,2) NOT NULL CHECK (WeightLbs > 0 AND WeightLbs <= 400),
+    HeightInches  DECIMAL(5,2) NULL     CHECK (HeightInches > 0 AND HeightInches <= 60),
+    Notes         VARCHAR(255) NULL,
+    RecordedAt    DATETIME2    NOT NULL DEFAULT SYSUTCDATETIME(),
+
+    CONSTRAINT FK_Measurements_Dogs FOREIGN KEY (DogId)
+        REFERENCES dbo.Dogs(DogId) ON DELETE CASCADE
 );
+GO
 
--- Non-Clustered Indexes for Foreign Keys & Common Searches
-CREATE NONCLUSTERED INDEX IX_Dogs_OwnerId ON Dogs(OwnerId);
-CREATE NONCLUSTERED INDEX IX_Dogs_SireId ON Dogs(SireId);
-CREATE NONCLUSTERED INDEX IX_Dogs_DamId ON Dogs(DamId);
-CREATE NONCLUSTERED INDEX IX_Dogs_SaleStatus_Breed ON Dogs(SaleStatus, Breed);
-CREATE NONCLUSTERED INDEX IX_DogOwner_LastName ON DogOwner(LastName);
+-- ============================================================================
+-- Performance & Lookup Indexes
+-- ============================================================================
+CREATE UNIQUE INDEX IX_Dogs_PublicRegistryCode ON dbo.Dogs(PublicRegistryCode);
+CREATE INDEX IX_Dogs_OwnerId                   ON dbo.Dogs(OwnerId);
+CREATE INDEX IX_Dogs_SireId                    ON dbo.Dogs(SireId);
+CREATE INDEX IX_Dogs_DamId                     ON dbo.Dogs(DamId);
+CREATE INDEX IX_Dogs_SaleStatus                ON dbo.Dogs(SaleStatus);
+CREATE INDEX IX_Measurements_DogId_RecordedAt  ON dbo.Measurements(DogId, RecordedAt DESC);
+GO
