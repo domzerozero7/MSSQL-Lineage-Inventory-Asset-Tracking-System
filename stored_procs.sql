@@ -33,7 +33,15 @@ BEGIN
         );
 
        
-        SELECT CAST(SCOPE_IDENTITY() AS INT) AS NewUserId;
+              DECLARE @NewUserId INT = CAST(SCOPE_IDENTITY() AS INT);
+
+        INSERT INTO dbo.UserRoles (UserId, RoleId)
+        SELECT @NewUserId, RoleId
+        FROM dbo.Roles
+        WHERE RoleName = 'Member';
+
+        SELECT @NewUserId AS NewUserId;
+
 
         COMMIT TRANSACTION;
     END TRY
@@ -122,7 +130,7 @@ BEGIN
             IF @BirthDate <= @SireBirth
                 THROW 50005, 'Puppy BirthDate must be after the Sire''s BirthDate.', 1;
 
-            -- 2. CHECK THE FLAG HERE (Only enforce 65-day post-death rule if NOT frozen semen)
+            -- (Only enforce 65-day post-death rule if NOT frozen semen)
             IF @IsFrozenSemenBreeding = 0
                AND @SireDeath IS NOT NULL
                AND @BirthDate > DATEADD(DAY, 65, @SireDeath)
@@ -230,7 +238,7 @@ BEGIN
 END;
 GO
 
-
+--5.
 CREATE PROCEDURE dbo.usp_DeleteDog
     @DogId   INT,
     @OwnerId INT
@@ -265,7 +273,7 @@ BEGIN
 END;
 GO
 
-
+--6.
 CREATE PROCEDURE dbo.usp_ReviewParentageClaim
     @PuppyDogId      INT,
     @ReviewingUserId INT,
@@ -301,6 +309,45 @@ BEGIN
             THROW 50015, 'ParentRole must be Sire or Dam.', 1;
 
         IF @@ROWCOUNT = 0
+
+-- 7. Assign a role to a user (Requires requesting user to hold the Admin role)
+CREATE PROCEDURE dbo.usp_AssignUserRole
+    @AdminUserId  INT,
+    @TargetUserId INT,
+    @RoleName     VARCHAR(30)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DECLARE @RoleId INT;
+
+    BEGIN TRY
+        IF NOT EXISTS (
+            SELECT 1
+            FROM dbo.UserRoles ur
+            INNER JOIN dbo.Roles r ON ur.RoleId = r.RoleId
+            WHERE ur.UserId = @AdminUserId AND r.RoleName = 'Admin'
+        )
+            THROW 50016, 'Unauthorized: Admin role required to assign user roles.', 1;
+
+        SELECT @RoleId = RoleId FROM dbo.Roles WHERE RoleName = @RoleName;
+        IF @RoleId IS NULL
+            THROW 50017, 'Specified RoleName does not exist.', 1;
+
+        IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE UserId = @TargetUserId)
+            THROW 50018, 'Target user account not found.', 1;
+
+        IF NOT EXISTS (SELECT 1 FROM dbo.UserRoles WHERE UserId = @TargetUserId AND RoleId = @RoleId)
+        BEGIN
+            INSERT INTO dbo.UserRoles (UserId, RoleId)
+            VALUES (@TargetUserId, @RoleId);
+        END
+    END TRY
+    BEGIN CATCH
+        THROW;
+    END CATCH
+END;
+GO
 
 
 
