@@ -18,8 +18,30 @@ CREATE TABLE dbo.Users (
     CreatedAt          DATETIME2    NOT NULL DEFAULT SYSUTCDATETIME()
     
 );
+
 GO
--- 2. Kennels (Breeding facilities / organizations)
+    -- 2. Roles (Application-level RBAC roles)
+CREATE TABLE dbo.Roles (
+    RoleId   INT IDENTITY(1, 1) NOT NULL PRIMARY KEY,
+    RoleName VARCHAR(30) NOT NULL UNIQUE
+);
+GO
+
+INSERT INTO dbo.Roles (RoleName)
+VALUES ('Member'), ('Verifier'), ('Admin');
+GO
+
+-- 3. UserRoles (Many-to-many role assignments per user)
+CREATE TABLE dbo.UserRoles (
+    UserId     INT NOT NULL,
+    RoleId     INT NOT NULL,
+    AssignedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT PK_UserRoles PRIMARY KEY (UserId, RoleId),
+    CONSTRAINT FK_UserRoles_Users FOREIGN KEY (UserId) REFERENCES dbo.Users(UserId) ON DELETE CASCADE,
+    CONSTRAINT FK_UserRoles_Roles FOREIGN KEY (RoleId) REFERENCES dbo.Roles(RoleId)
+);
+
+-- 4. Kennels (Breeding facilities / organizations)
 CREATE TABLE dbo.Kennels (
     KennelId INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
     KennelName VARCHAR(100) NOT NULL,
@@ -32,7 +54,7 @@ CREATE TABLE dbo.Kennels (
     CreatedAt  DATETIME2    NOT NULL DEFAULT SYSUTCDATETIME()
 );
 GO
--- 3. Registry (Static lookup table for official kennel clubs)
+-- 5. Registry (Static lookup table for official kennel clubs)
 
  CREATE TABLE dbo.Registry (
     RegistryId   INT IDENTITY(1,1) PRIMARY KEY,
@@ -50,7 +72,7 @@ VALUES
     ('ABKC', 'American Bully Kennel Club');
 GO
     
--- 4. Dogs (Core asset, inventory, and self-referencing pedigree table)
+-- 6. Dogs (Core asset, inventory, and self-referencing pedigree table)
 CREATE TABLE dbo.Dogs (
     DogId INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
     PublicRegistryCode AS ('REG-' + RIGHT('000000' + CAST(DogId AS VARCHAR(6)), 6)) PERSISTED UNIQUE,
@@ -89,7 +111,7 @@ CREATE TABLE dbo.Dogs (
     );
 
 
--- 5. Measurements (Physical Dimensions)
+-- 7. Measurements (Physical Dimensions)
 CREATE TABLE dbo.Measurements (
     MeasurementId    INT IDENTITY(1,1) PRIMARY KEY,
     DogId            INT          NOT NULL,
