@@ -308,7 +308,17 @@ BEGIN
         ELSE
             THROW 50015, 'ParentRole must be Sire or Dam.', 1;
 
-        IF @@ROWCOUNT = 0
+         IF @@ROWCOUNT = 0
+            THROW 50016, 'Puppy record not found or you do not own the specified parent dog.', 1;
+
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
 
 -- 7. Assign a role to a user (Requires requesting user to hold the Admin role)
 CREATE PROCEDURE dbo.usp_AssignUserRole
